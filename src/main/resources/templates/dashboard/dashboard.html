@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="layout/layout :: head('Dashboard Principal')"></head>
+
+<body>
+
+<article class="box-intro">
+
+    <!-- ===== SALUDO + ESTADÍSTICAS ===== -->
+    <div>
+        <div class="box-name">
+            <h2>¡Hola, <span th:text="${usuario.nombre}">Ana</span>! 👋</h2>
+            <p>Resumen financiero</p>
+        </div>
+
+        <div class="statics-initial">
+            <p>Saldo actual</p>
+            <h1 th:text="${'$' + #numbers.formatDecimal(resumen.balance, 1, 'COMMA', 2, 'POINT')}">$8,450.00</h1>
+            <p>
+                <span th:if="${resumen.variacionPorcentaje >= 0}"
+                      th:text="${'+' + #numbers.formatDecimal(resumen.variacionPorcentaje, 1, 2) + '% vs mes anterior'}">
+                    +12% vs mes anterior
+                </span>
+                <span th:unless="${resumen.variacionPorcentaje >= 0}"
+                      class="negativo"
+                      th:text="${#numbers.formatDecimal(resumen.variacionPorcentaje, 1, 2) + '% vs mes anterior'}">
+                </span>
+            </p>
+            <div class="ingresos-gastos">
+                <div>
+                    <p>🟢 INGRESOS</p>
+                    <p class="valor-ingresos"
+                       th:text="${'$' + #numbers.formatDecimal(resumen.totalIngresos, 1, 'COMMA', 2, 'POINT')}">
+                        $12,750.00
+                    </p>
+                </div>
+                <div>
+                    <p>🔴 GASTOS</p>
+                    <p class="valor-gastos"
+                       th:text="${'$' + #numbers.formatDecimal(resumen.totalGastos, 1, 'COMMA', 2, 'POINT')}">
+                        $4,300.00
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== DISTRIBUCIÓN DE GASTOS ===== -->
+    <div class="dist-gastos">
+        <p class="section-title">Distribución de gastos</p>
+        <div class="dist-gastos-inner">
+
+            <!-- Gráfica circular -->
+            <div class="chart-wrapper">
+                <canvas id="gastosPieChart"></canvas>
+                <div class="chart-center-label">
+                    <span class="chart-center-titulo">Total</span>
+                    <span class="chart-center-monto"
+                          th:text="${'$' + #numbers.formatDecimal(resumen.totalGastos, 1, 'COMMA', 2, 'POINT')}">
+                        $4,300.00
+                    </span>
+                </div>
+            </div>
+
+            <!-- Leyenda de categorías -->
+            <div class="chart-leyenda">
+                <div class="leyenda-item"
+                     th:each="item, stat : ${distribucionGastos}">
+                    <span class="leyenda-dot"
+                          th:style="${'background:' + item.color}"></span>
+                    <div class="leyenda-info">
+                        <span class="leyenda-nombre" th:text="${item.categoriaNombre}">Alimentación</span>
+                        <span class="leyenda-monto"
+                              th:text="${'$' + #numbers.formatDecimal(item.totalGastado, 1, 'COMMA', 2, 'POINT')}">
+                            $1,200.00
+                        </span>
+                    </div>
+                    <span class="leyenda-pct"
+                          th:text="${#numbers.formatDecimal(item.porcentaje, 1, 1) + '%'}">
+                        27.9%
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TOPES DE CATEGORÍA (PRESUPUESTOS) ===== -->
+    <div class="tope-ctg">
+        <p class="section-title">Topes por categoría</p>
+
+        <div class="tope-card"
+             th:each="p : ${presupuestosConAvance}">
+
+            <div class="tope-header">
+                <div class="tope-icono-nombre">
+                    <span class="tope-icono" th:text="${p.icono}">🛒</span>
+                    <span class="tope-nombre" th:text="${p.categoriaNombre}">Alimentación</span>
+                </div>
+                <span class="tope-porcentaje"
+                      th:classappend="${p.porcentajeUsado >= 100 ? ' pct-danger' : (p.porcentajeUsado >= p.alertaPorcentaje ? ' pct-warning' : ' pct-ok')}"
+                      th:text="${#numbers.formatDecimal(p.porcentajeUsado, 1, 0) + '%'}">
+                    75%
+                </span>
+            </div>
+
+            <div class="tope-montos">
+                <span th:text="${'$' + #numbers.formatDecimal(p.montoGastado, 1, 'COMMA', 2, 'POINT') + ' / $' + #numbers.formatDecimal(p.montoLimite, 1, 'COMMA', 2, 'POINT')}">
+                    $120.000 / $160.000
+                </span>
+            </div>
+
+            <div class="tope-barra-bg">
+                <div class="tope-barra-fill"
+                     th:classappend="${p.porcentajeUsado >= 100 ? ' barra-danger' : (p.porcentajeUsado >= p.alertaPorcentaje ? ' barra-warning' : ' barra-ok')}"
+                     th:style="${'width:' + (p.porcentajeUsado > 100 ? 100 : p.porcentajeUsado) + '%'}">
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado vacío si no hay presupuestos -->
+        <div class="tope-vacio" th:if="${#lists.isEmpty(presupuestosConAvance)}">
+            <p>No tienes presupuestos configurados aún.</p>
+        </div>
+    </div>
+
+</article>
+
+<!-- ===== NAV MÓVIL ===== -->
+<th:block th:replace="layout/layout :: nav-telefono"></th:block>
+
+<!-- ===== CHART.JS ===== -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    const distribucionData = /*[[${distribucionGastosJson}]]*/ "[]";
+    /*]]>*/
+
+    const labels  = distribucionData.map(d => d.categoriaNombre);
+    const montos  = distribucionData.map(d => d.totalGastado);
+    const colores = distribucionData.map(d => d.color);
+
+    const ctx = document.getElementById('gastosPieChart').getContext('2d');
+
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: montos,
+                backgroundColor: colores,
+                borderColor: '#111827',
+                borderWidth: 3,
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            cutout: '68%',
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function(ctx) {
+                            const val = ctx.parsed;
+                            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                            const pct = ((val / total) * 100).toFixed(1);
+                            return ` $${val.toLocaleString('es-CO', {minimumFractionDigits: 2})} (${pct}%)`;
+                        }
+                    },
+                    backgroundColor: '#1E293B',
+                    titleColor: '#fff',
+                    bodyColor: '#cbd5e1',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    padding: 10,
+                    cornerRadius: 8
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>

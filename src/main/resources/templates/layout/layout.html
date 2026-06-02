@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org">
+
+<head th:fragment="head(title)">
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title th:text="${title}">
+        Dashboard
+    </title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/styles.css}">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+</head>
+
+<body>
+
+<th:block th:fragment="nav-telefono">
+
+    <nav class="nav-telefono"
+         th:style="'background:' + ${fondoPrimario}">
+
+        <a th:href="@{/dashboard/dashboard.html}" class="nav-item">
+            <i class="bi bi-house-door-fill"></i>
+            <span>Resumen</span>
+        </a>
+
+        <a th:href="@{/dashboard/transacciones.html}" class="nav-item">
+            <i class="bi bi-arrow-left-right"></i>
+            <span>Transacciones</span>
+        </a>
+
+        <a th:href="@{/topes}" class="nav-item">
+            <i class="bi bi-speedometer2"></i>
+            <span>Mis Topes</span>
+        </a>
+
+        <a th:href="@{/metas}" class="nav-item">
+            <i class="bi bi-bullseye"></i>
+            <span>Metas</span>
+        </a>
+
+        <a th:href="@{/categorias}" class="nav-item">
+            <i class="bi bi-grid-fill"></i>
+            <span>Categorías</span>
+        </a>
+
+    </nav>
+
+</th:block>
+</body>
+</html>
