@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="layout/layout :: head('Topes por categoría')"></head>
+
+<style>
+    /* ══════════════════════════════════════════
+       FIXES GLOBALES
+    ══════════════════════════════════════════ */
+    body {
+        padding-bottom: 100px !important;
+        overflow-x: hidden;
+    }
+
+    .box-intro {
+        overflow: visible !important;
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 14px 18px 24px;
+    }
+
+    .topes-lista {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow: visible;
+    }
+
+    /* ── FILTRO MES ── */
+    .filtro-mes {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+    .filtro-mes select {
+        flex: 1;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.1);
+        background: #1E293B;
+        color: white;
+        font-size: 13px;
+        outline: none;
+        cursor: pointer;
+        transition: border .2s;
+    }
+    .filtro-mes select:focus { border-color: #12a39f; }
+
+    /* ── BTN AGREGAR ── */
+    .btn-agregar {
+        width: 100%;
+        padding: 13px;
+        border-radius: 12px;
+        border: 1.5px dashed rgba(18,163,159,0.45);
+        background: rgba(18,163,159,0.06);
+        color: #12a39f;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 18px;
+        transition: background .2s, border-color .2s, transform .15s;
+    }
+    .btn-agregar:hover {
+        background: rgba(18,163,159,0.14);
+        border-color: #12a39f;
+        transform: translateY(-1px);
+    }
+
+    /* ── TOAST ── */
+    .toast {
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 13px;
+        margin-bottom: 14px;
+        transition: opacity .5s;
+    }
+    .toast-ok    { background:rgba(45,212,191,.12);  border:1px solid rgba(45,212,191,.3);  color:#5eead4; }
+    .toast-error { background:rgba(248,113,113,.12); border:1px solid rgba(248,113,113,.3); color:#fca5a5; }
+
+    /* ── TOPE CARDS ── */
+    .tope-card {
+        background: #1E293B;
+        border-radius: 14px;
+        padding: 14px 16px;
+        border: 1px solid rgba(255,255,255,0.05);
+        transition: transform .15s ease;
+    }
+    .tope-card:hover { transform: translateX(2px); }
+    .tope-excedido   { border-color: rgba(248,113,113,.3) !important; }
+    .tope-alerta     { border-color: rgba(251,191,36,.3)  !important; }
+
+    .tope-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+    .tope-nombre {
+        font-size: 14px;
+        font-weight: 600;
+        color: rgba(255,255,255,.9);
+    }
+    .tope-acciones {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    /* Badge porcentaje */
+    .tope-pct {
+        font-size: 12px;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 20px;
+    }
+    .pct-verde    { color:#2dd4bf; background:rgba(45,212,191,.12);  }
+    .pct-amarillo { color:#fbbf24; background:rgba(251,191,36,.12);  }
+    .pct-rojo     { color:#f87171; background:rgba(248,113,113,.12); }
+
+    /* Botones acción */
+    .btn-editar-card,
+    .btn-eliminar {
+        width: 30px; height: 30px;
+        border-radius: 7px;
+        font-size: 13px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background .2s;
+        padding: 0;
+    }
+    .btn-editar-card {
+        border: 1px solid rgba(121,62,236,.35);
+        background: rgba(121,62,236,.1);
+        color: #a78bfa;
+    }
+    .btn-editar-card:hover { background: rgba(121,62,236,.25); }
+    .btn-eliminar {
+        border: 1px solid rgba(248,113,113,.25);
+        background: rgba(248,113,113,.08);
+        color: #f87171;
+    }
+    .btn-eliminar:hover { background: rgba(248,113,113,.2); }
+
+    /* Barra progreso */
+    .barra-fondo {
+        width: 100%;
+        height: 7px;
+        background: rgba(255,255,255,.08);
+        border-radius: 99px;
+        overflow: hidden;
+        margin-bottom: 8px;
+    }
+    .barra-fill {
+        height: 100%;
+        border-radius: 99px;
+        transition: width .5s cubic-bezier(.4,0,.2,1);
+    }
+
+    .tope-montos {
+        font-size: 12px;
+        color: rgba(255,255,255,.45);
+        display: flex;
+        gap: 4px;
+    }
+
+    /* Aviso inline */
+    .tope-aviso {
+        font-size: 11px;
+        font-weight: 600;
+        margin-top: 8px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        display: inline-block;
+    }
+    .rojo     { background:rgba(248,113,113,.12); color:#f87171; }
+    .amarillo { background:rgba(251,191,36,.12);  color:#fbbf24; }
+
+    /* Estado vacío */
+    .tope-vacio {
+        text-align: center;
+        padding: 36px 24px;
+        color: rgba(255,255,255,.3);
+        font-size: 13px;
+        background: #1E293B;
+        border-radius: 14px;
+    }
+    .tope-vacio i {
+        font-size: 36px;
+        display: block;
+        margin-bottom: 10px;
+        opacity: .4;
+    }
+
+    /* ══════════════════════════════════════════
+       MODAL BACKDROP
+    ══════════════════════════════════════════ */
+    .modal-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,.7);
+        backdrop-filter: blur(5px);
+        z-index: 9999;          /* por encima de TODO */
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+    .modal-backdrop.open {
+        display: flex;
+        animation: fadeIn .2s ease;
+    }
+    @keyframes fadeIn  { from { opacity:0 } to { opacity:1 } }
+    @keyframes slideUp {
+        from { opacity:0; transform:translateY(28px) }
+        to   { opacity:1; transform:translateY(0)    }
+    }
+
+    /* ── MODAL CARD ── */
+    .modal-card {
+        background: #0F172A;
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 20px;
+        padding: 28px 24px;
+        width: 100%;
+        max-width: 420px;
+        max-height: 90vh;
+        overflow-y: auto;
+        box-shadow: 0 30px 70px rgba(0,0,0,.6);
+        animation: slideUp .25s cubic-bezier(.4,0,.2,1);
+        position: relative;
+    }
+    /* scrollbar sutil */
+    .modal-card::-webkit-scrollbar { width: 4px; }
+    .modal-card::-webkit-scrollbar-track { background: transparent; }
+    .modal-card::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 4px; }
+
+    .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 22px;
+    }
+    .modal-header h3 {
+        font-size: 17px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .modal-icon { font-size: 20px; }
+
+    .btn-close-modal {
+        width: 32px; height: 32px;
+        border-radius: 8px;
+        border: 1px solid rgba(255,255,255,0.1);
+        background: rgba(255,255,255,0.04);
+        color: rgba(255,255,255,0.6);
+        font-size: 15px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background .2s, color .2s;
+        padding: 0;
+    }
+    .btn-close-modal:hover {
+        background: rgba(248,113,113,.15);
+        color: #f87171;
+        border-color: rgba(248,113,113,.3);
+    }
+
+    /* ── FORM FIELDS ── */
+    .mf-group { margin-bottom: 16px; }
+    .mf-group label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        color: rgba(255,255,255,0.45);
+        text-transform: uppercase;
+        letter-spacing: .8px;
+        margin-bottom: 7px;
+    }
+    .mf-group select,
+    .mf-group input[type="number"] {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 11px;
+        border: 1px solid rgba(255,255,255,0.1);
+        background: #1E293B;
+        color: white;
+        font-size: 14px;
+        outline: none;
+        transition: border .2s, box-shadow .2s;
+        appearance: none;
+        -webkit-appearance: none;
+    }
+    .mf-group select:focus,
+    .mf-group input[type="number"]:focus {
+        border-color: #12a39f;
+        box-shadow: 0 0 0 3px rgba(18,163,159,.15);
+    }
+    /* fix para selects en modales editar */
+    .modal-editar-form .mf-group input[type="number"]:focus {
+        border-color: #793eec;
+        box-shadow: 0 0 0 3px rgba(121,62,236,.15);
+    }
+
+    .mf-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    /* Chips de monto rápido */
+    .limite-chips {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+    }
+    .limite-chip {
+        padding: 5px 11px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        transition: all .2s;
+        background: rgba(255,255,255,0.05);
+        color: rgba(255,255,255,.55);
+        user-select: none;
+    }
+    .limite-chip:hover,
+    .limite-chip.active {
+        border-color: currentColor;
+        background: rgba(255,255,255,0.09);
+        color: inherit;
+    }
+    .chip-teal   { color:#2dd4bf; }
+    .chip-violet { color:#a78bfa; }
+    .chip-amber  { color:#fbbf24; }
+    .chip-rose   { color:#fb7185; }
+
+    /* Slider alerta */
+    .alerta-slider-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: rgba(255,255,255,.45);
+        text-transform: uppercase;
+        letter-spacing: .8px;
+        margin-bottom: 10px;
+    }
+    .alerta-val-crear { color:#12a39f; font-size:15px; font-weight:800; }
+    .alerta-val-edit  { color:#a78bfa; font-size:15px; font-weight:800; }
+
+    input[type="range"] {
+        width: 100%;
+        cursor: pointer;
+        height: 6px;
+        border-radius: 3px;
+        background: rgba(255,255,255,.1);
+        outline: none;
+        border: none;
+        padding: 0;
+    }
+
+    /* Botón submit */
+    .btn-modal-submit {
+        width: 100%;
+        padding: 14px;
+        border: none;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        margin-top: 8px;
+        transition: transform .15s, box-shadow .2s;
+        letter-spacing: .3px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+    }
+    .btn-modal-submit:hover { transform: translateY(-2px); }
+    .btn-crear {
+        background: linear-gradient(135deg, #12a39f, #0d7a77);
+        color: white;
+    }
+    .btn-crear:hover { box-shadow: 0 8px 24px rgba(18,163,159,.35); }
+    .btn-editar-submit {
+        background: linear-gradient(135deg, #793eec, #5b21b6);
+        color: white;
+    }
+    .btn-editar-submit:hover { box-shadow: 0 8px 24px rgba(121,62,236,.35); }
+
+    /* Divider */
+    .mf-divider {
+        height: 1px;
+        background: rgba(255,255,255,.07);
+        margin: 18px 0;
+    }
+</style>
+
+<body>
+
+<article class="box-intro">
+
+    <!-- CABECERA -->
+    <div class="box-name">
+        <h2>Topes por categoría 🎯</h2>
+        <p>Controla cuánto gastas en cada área</p>
+    </div>
+
+    <!-- ALERTAS FLASH -->
+    <div th:if="${ok}"    class="toast toast-ok"    th:text="${ok}"></div>
+    <div th:if="${error}" class="toast toast-error" th:text="${error}"></div>
+
+    <!-- SELECTOR MES / AÑO -->
+    <form th:action="@{/topes}" method="get" class="filtro-mes">
+        <select name="mes" onchange="this.form.submit()">
+            <option th:each="m : ${#numbers.sequence(1,12)}"
+                    th:value="${m}"
+                    th:selected="${m == mesActual}"
+                    th:text="${#temporals.format(T(java.time.LocalDate).of(anioActual, m, 1), 'MMMM')}">
+            </option>
+        </select>
+        <select name="anio" onchange="this.form.submit()">
+            <option th:each="a : ${#numbers.sequence(2024, 2027)}"
+                    th:value="${a}"
+                    th:selected="${a == anioActual}"
+                    th:text="${a}">
+            </option>
+        </select>
+    </form>
+
+    <!-- BTN ABRIR MODAL CREAR -->
+    <button class="btn-agregar" type="button" onclick="abrirModalCrear()">
+        <i class="bi bi-plus-lg"></i> Nuevo presupuesto
+    </button>
+
+    <!-- LISTA DE PRESUPUESTOS -->
+    <div class="topes-lista">
+
+        <div th:if="${#lists.isEmpty(presupuestos)}" class="tope-vacio">
+            <i class="bi bi-pie-chart"></i>
+            No tienes presupuestos configurados para este mes.
+        </div>
+
+        <div th:each="p : ${presupuestos}" class="tope-card"
+             th:classappend="${porcentaje[p.id] >= 100} ? ' tope-excedido' :
+                              (${porcentaje[p.id] >= p.alertaPorcentaje} ? ' tope-alerta' : '')">
+
+            <div class="tope-header">
+                <span class="tope-nombre" th:text="${p.categoria.nombre}">Alimentación</span>
+                <div class="tope-acciones">
+                    <span class="tope-pct"
+                          th:text="${porcentaje[p.id] + '%'}"
+                          th:classappend="${porcentaje[p.id] >= 100} ? ' pct-rojo' :
+                                          (${porcentaje[p.id] >= p.alertaPorcentaje} ? ' pct-amarillo' : ' pct-verde')">
+                        0%
+                    </span>
+
+                    <!-- BTN EDITAR -->
+                    <button type="button" class="btn-editar-card"
+                            th:attr="onclick=|abrirModalEditar(${p.id},'${p.categoria.nombre}',${p.montoLimite},${p.alertaPorcentaje})|"
+                            title="Editar">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+
+                    <!-- BTN ELIMINAR -->
+                    <form th:action="@{/topes/eliminar/{id}(id=${p.id})}" method="post" style="margin:0">
+                        <button type="submit" class="btn-eliminar"
+                                onclick="return confirm('¿Eliminar este presupuesto?')"
+                                title="Eliminar">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Barra de progreso -->
+            <div class="barra-fondo">
+                <div class="barra-fill"
+                     th:style="'width:' + ${porcentaje[p.id]} + '%; background:' +
+                       (${porcentaje[p.id] >= 100} ? '#f87171' :
+                        (${porcentaje[p.id] >= p.alertaPorcentaje} ? '#fbbf24' : '#2dd4bf'))">
+                </div>
+            </div>
+
+            <div class="tope-montos">
+                <span th:text="'$' + ${#numbers.formatDecimal(gastoReal[p.id], 1, 'COMMA', 2, 'POINT')}">$0.00</span>
+                <span th:text="'/ $' + ${#numbers.formatDecimal(p.montoLimite, 1, 'COMMA', 2, 'POINT')}">/ $0.00</span>
+            </div>
+
+            <div th:if="${porcentaje[p.id] >= 100}" class="tope-aviso rojo">
+                ⚠️ Presupuesto excedido
+            </div>
+            <div th:if="${porcentaje[p.id] >= p.alertaPorcentaje and porcentaje[p.id] < 100}"
+                 class="tope-aviso amarillo"
+                 th:text="'⚡ Llevas el ' + ${porcentaje[p.id]} + '% del límite'">
+            </div>
+        </div>
+
+    </div>
+</article>
+
+<!-- ══════════════════════════════════════════
+     MODAL — CREAR PRESUPUESTO
+     (fuera de article para evitar z-index issues)
+══════════════════════════════════════════ -->
+<div id="modal-crear" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-crear')">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3><span class="modal-icon">✨</span> Nuevo presupuesto</h3>
+            <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-crear')">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <form th:action="@{/topes/guardar}" method="post" th:object="${nuevo}">
+
+            <div class="mf-group">
+                <label>Categoría</label>
+                <select th:field="*{categoria.id}" required>
+                    <option value="">— Seleccionar —</option>
+                    <option th:each="c : ${catGasto}"
+                            th:value="${c.id}"
+                            th:text="${c.nombre}">Alimentación</option>
+                </select>
+            </div>
+
+            <div class="mf-divider"></div>
+
+            <div class="mf-group">
+                <label>Monto límite</label>
+                <div class="limite-chips">
+                    <span class="limite-chip chip-teal"   onclick="setMonto(this,100000)">$100k</span>
+                    <span class="limite-chip chip-violet" onclick="setMonto(this,200000)">$200k</span>
+                    <span class="limite-chip chip-amber"  onclick="setMonto(this,500000)">$500k</span>
+                    <span class="limite-chip chip-rose"   onclick="setMonto(this,1000000)">$1M</span>
+                </div>
+                <input type="number" th:field="*{montoLimite}" id="montoCrear"
+                       placeholder="Ej: 300000" step="1000" min="1000" required/>
+            </div>
+
+            <div class="mf-row">
+                <div class="mf-group">
+                    <label>Mes</label>
+                    <select th:field="*{mes}" required>
+                        <option th:each="m : ${#numbers.sequence(1,12)}"
+                                th:value="${m}"
+                                th:selected="${m == mesActual}"
+                                th:text="${#temporals.format(T(java.time.LocalDate).of(anioActual, m, 1), 'MMMM')}">
+                        </option>
+                    </select>
+                </div>
+                <div class="mf-group">
+                    <label>Año</label>
+                    <select th:field="*{anio}" required>
+                        <option th:each="a : ${#numbers.sequence(2024,2027)}"
+                                th:value="${a}"
+                                th:selected="${a == anioActual}"
+                                th:text="${a}">
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mf-divider"></div>
+
+            <div class="mf-group">
+                <div class="alerta-slider-label">
+                    <span>Alertar al</span>
+                    <span><span id="alertaValCrear" class="alerta-val-crear">80</span>%</span>
+                </div>
+                <input type="range" th:field="*{alertaPorcentaje}"
+                       id="sliderCrear"
+                       min="10" max="100" value="80"
+                       oninput="document.getElementById('alertaValCrear').textContent=this.value"
+                       style="accent-color:#12a39f"/>
+            </div>
+
+            <button type="submit" class="btn-modal-submit btn-crear">
+                <i class="bi bi-check-lg"></i> Guardar presupuesto
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL — EDITAR PRESUPUESTO
+══════════════════════════════════════════ -->
+<div id="modal-editar" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-editar')">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>
+                <span class="modal-icon">✏️</span>
+                Editar <span id="editNombre" style="color:#a78bfa;margin-left:4px"></span>
+            </h3>
+            <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-editar')">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <form id="form-editar" method="post" class="modal-editar-form">
+
+            <div class="mf-group">
+                <label>Monto límite</label>
+                <div class="limite-chips">
+                    <span class="limite-chip chip-teal"   onclick="setMontoEdit(this,100000)">$100k</span>
+                    <span class="limite-chip chip-violet" onclick="setMontoEdit(this,200000)">$200k</span>
+                    <span class="limite-chip chip-amber"  onclick="setMontoEdit(this,500000)">$500k</span>
+                    <span class="limite-chip chip-rose"   onclick="setMontoEdit(this,1000000)">$1M</span>
+                </div>
+                <input type="number" name="montoLimite" id="editMonto"
+                       step="1000" min="1000" required
+                       style="width:100%;padding:12px 14px;border-radius:11px;
+                              border:1px solid rgba(255,255,255,.1);background:#1E293B;
+                              color:white;font-size:14px;outline:none;
+                              transition:border .2s,box-shadow .2s"/>
+            </div>
+
+            <div class="mf-divider"></div>
+
+            <div class="mf-group">
+                <div class="alerta-slider-label">
+                    <span>Alertar al</span>
+                    <span><span id="alertaValEditar" class="alerta-val-edit">80</span>%</span>
+                </div>
+                <input type="range" name="alertaPorcentaje" id="sliderEditar"
+                       min="10" max="100" value="80"
+                       oninput="document.getElementById('alertaValEditar').textContent=this.value"
+                       style="accent-color:#793eec"/>
+            </div>
+
+            <button type="submit" class="btn-modal-submit btn-editar-submit">
+                <i class="bi bi-save"></i> Guardar cambios
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- NAV MÓVIL — siempre al final, z-index propio en layout -->
+<th:block th:replace="layout/layout :: nav-telefono"></th:block>
+
+<script>
+    /* ══════════════════════════════
+       MODAL: abrir / cerrar
+    ══════════════════════════════ */
+    function abrirModal(id) {
+        document.getElementById(id).classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+    function cerrarModal(id) {
+        document.getElementById(id).classList.remove('open');
+        document.body.style.overflow = '';
+    }
+    function cerrarModalAlClick(e, id) {
+        if (e.target === e.currentTarget) cerrarModal(id);
+    }
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            cerrarModal('modal-crear');
+            cerrarModal('modal-editar');
+        }
+    });
+
+    function abrirModalCrear() {
+        abrirModal('modal-crear');
+    }
+
+    /* ══════════════════════════════
+       MODAL EDITAR: poblar datos
+    ══════════════════════════════ */
+    function abrirModalEditar(id, nombre, monto, alerta) {
+        document.getElementById('editNombre').textContent          = nombre;
+        document.getElementById('editMonto').value                 = monto;
+        document.getElementById('sliderEditar').value              = alerta;
+        document.getElementById('alertaValEditar').textContent     = alerta;
+        document.getElementById('form-editar').action              = '/topes/editar/' + id;
+        abrirModal('modal-editar');
+    }
+
+    /* ══════════════════════════════
+       CHIPS monto rápido
+    ══════════════════════════════ */
+    function setMonto(chip, val) {
+        document.getElementById('montoCrear').value = val;
+        chip.closest('.limite-chips').querySelectorAll('.limite-chip')
+            .forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+    }
+    function setMontoEdit(chip, val) {
+        document.getElementById('editMonto').value = val;
+        chip.closest('.limite-chips').querySelectorAll('.limite-chip')
+            .forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+    }
+
+    /* ══════════════════════════════
+       TOAST auto-hide
+    ══════════════════════════════ */
+    setTimeout(() => {
+        document.querySelectorAll('.toast')
+            .forEach(t => { t.style.transition = 'opacity .6s'; t.style.opacity = '0'; });
+    }, 3000);
+</script>
+
+</body>
+</html>

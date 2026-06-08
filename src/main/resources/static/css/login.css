@@ -122,11 +122,8 @@ body{
     display: flex;
     justify-content: center;
     align-items: center;
-
     min-height: 100vh;
-
     background: #010825;
-
     font-family: 'Inter', sans-serif;
 }
 
@@ -356,6 +353,10 @@ button:hover{
     .group-olvidar input { flex-wrap: wrap; gap: 0.5rem; font-size: 1.6rem }
 
     .login{
-        min-height: 20vh;
+        min-height: 30vh;
+    }
+
+    .box-texto{
+        margin-top: 10rem;
     }
 }

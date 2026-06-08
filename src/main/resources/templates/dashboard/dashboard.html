@@ -134,7 +134,8 @@
 
 <script th:inline="javascript">
     /*<![CDATA[*/
-    const distribucionData = /*[[${distribucionGastosJson}]]*/ "[]";
+    const raw = /*[[${distribucionGastosJson}]]*/ "[]";
+    const distribucionData = typeof raw === 'string' ? JSON.parse(raw) : raw;
     /*]]>*/
 
     const labels  = distribucionData.map(d => d.categoriaNombre);

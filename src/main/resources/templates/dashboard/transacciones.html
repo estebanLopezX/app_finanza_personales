@@ -1,19 +1,830 @@
 <!DOCTYPE html>
-<html lang="es"
-      xmlns:th="http://www.thymeleaf.org">
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
 
 <head th:replace="layout/layout :: head('Transacciones')"></head>
 
+<style>
+  body { padding-bottom: 100px !important; overflow-x: hidden; }
+
+  .box-intro {
+    overflow: visible !important;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 14px 18px 24px;
+  }
+
+  /* ── TABS ── */
+  .tabs-tipo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .tab-btn {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1.5px solid transparent;
+    background: #1E293B;
+    color: rgba(255,255,255,.5);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: all .2s;
+  }
+  .tab-btn.activo-gasto   { background:rgba(236,62,121,.1);  border-color:rgba(236,62,121,.4);  color:#ec3e79; }
+  .tab-btn.activo-ingreso { background:rgba(19,164,159,.1);  border-color:rgba(19,164,159,.4);  color:#13a49f; }
+
+  /* ── FILTRO MES ── */
+  .filtro-mes { display:flex; gap:10px; margin-bottom:20px; }
+  .filtro-mes select {
+    flex:1; padding:10px 14px; border-radius:10px;
+    border:1px solid rgba(255,255,255,.08); background:#1E293B;
+    color:white; font-size:13px; outline:none; cursor:pointer;
+  }
+  .filtro-mes select:focus { border-color:#12a39f; }
+
+  /* ── BTN AGREGAR ── */
+  .btn-agregar {
+    width:100%; padding:13px; border-radius:12px;
+    border:1.5px dashed rgba(123,69,243,.4);
+    background:rgba(123,69,243,.06); color:#7b45f3;
+    font-size:14px; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    gap:8px; margin-bottom:22px;
+    transition:background .2s, border-color .2s, transform .15s;
+  }
+  .btn-agregar:hover { background:rgba(123,69,243,.14); border-color:#7b45f3; transform:translateY(-1px); }
+
+  /* ── RESUMEN ── */
+  .resumen-strip { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px; }
+  .strip-card { background:#1E293B; border-radius:14px; padding:14px 16px; border:1px solid rgba(255,255,255,.05); }
+  .strip-label { font-size:11px; color:rgba(255,255,255,.4); text-transform:uppercase; letter-spacing:.8px; margin-bottom:5px; }
+  .strip-value { font-size:20px; font-weight:800; letter-spacing:-.5px; }
+  .strip-value.gasto   { color:#ec3e79; }
+  .strip-value.ingreso { color:#13a49f; }
+
+  /* ── CHART ── */
+  .chart-section { margin-bottom:22px; }
+  .chart-section-title {
+    font-size:12px; font-weight:700; color:rgba(255,255,255,.4);
+    text-transform:uppercase; letter-spacing:.9px;
+    margin-bottom:10px; display:flex; align-items:center; gap:7px;
+  }
+  .chart-section-title .dot { width:7px; height:7px; border-radius:50%; display:inline-block; flex-shrink:0; }
+  .chart-box {
+    background:#1E293B; border-radius:14px; padding:16px;
+    border:1px solid rgba(255,255,255,.05);
+    height: 180px; position:relative;
+  }
+  .chart-box canvas { position:absolute; inset:16px; }
+
+  /* ── LISTA ── */
+  .txn-lista { display:flex; flex-direction:column; gap:8px; }
+  .txn-card {
+    background:#1E293B; border-radius:13px; padding:13px 15px;
+    border:1px solid rgba(255,255,255,.05);
+    display:flex; align-items:center; gap:12px; transition:transform .15s;
+  }
+  .txn-card:hover { transform:translateX(2px); }
+  .txn-icono {
+    width:40px; height:40px; border-radius:11px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; font-weight:700; flex-shrink:0;
+    color:rgba(255,255,255,.7);
+  }
+  .txn-icono.gasto   { background:rgba(236,62,121,.15); }
+  .txn-icono.ingreso { background:rgba(19,164,159,.15); }
+  .txn-info { flex:1; min-width:0; }
+  .txn-desc { font-size:14px; font-weight:600; color:rgba(255,255,255,.9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .txn-meta { font-size:11px; color:rgba(255,255,255,.35); margin-top:2px; }
+  .txn-monto { font-size:15px; font-weight:700; flex-shrink:0; }
+  .txn-monto.gasto   { color:#ec3e79; }
+  .txn-monto.ingreso { color:#13a49f; }
+  .txn-acciones { display:flex; gap:6px; flex-shrink:0; }
+  .btn-txn-accion {
+    width:28px; height:28px; border-radius:7px; font-size:12px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition:background .2s; padding:0; border:1px solid;
+  }
+  .btn-txn-edit  { border-color:rgba(71,116,246,.3);  background:rgba(71,116,246,.08);  color:#4774f6; }
+  .btn-txn-edit:hover  { background:rgba(71,116,246,.22); }
+  .btn-txn-del   { border-color:rgba(236,62,121,.25); background:rgba(236,62,121,.07);  color:#ec3e79; }
+  .btn-txn-del:hover   { background:rgba(236,62,121,.2); }
+  .txn-vacio {
+    text-align:center; padding:36px 24px; color:rgba(255,255,255,.3);
+    font-size:13px; background:#1E293B; border-radius:14px;
+  }
+  .txn-vacio i { font-size:36px; display:block; margin-bottom:10px; opacity:.4; }
+
+  /* ── TOAST ── */
+  .toast { padding:12px 16px; border-radius:10px; font-size:13px; margin-bottom:14px; }
+  .toast-ok    { background:rgba(19,164,159,.12);  border:1px solid rgba(19,164,159,.3);  color:#5eead4; }
+  .toast-error { background:rgba(236,62,121,.12);  border:1px solid rgba(236,62,121,.3);  color:#fca5a5; }
+
+  /* ── MODAL ── */
+  .modal-backdrop {
+    display:none; position:fixed; inset:0;
+    background:rgba(0,0,0,.72); backdrop-filter:blur(6px);
+    z-index:9999; align-items:center; justify-content:center; padding:20px;
+  }
+  .modal-backdrop.open { display:flex; animation:fadeIn .2s ease; }
+  @keyframes fadeIn  { from{opacity:0} to{opacity:1} }
+  @keyframes slideUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+  .modal-card {
+    background:#0F172A; border:1px solid rgba(255,255,255,.1);
+    border-radius:20px; padding:26px 22px; width:100%; max-width:420px;
+    max-height:90vh; overflow-y:auto;
+    box-shadow:0 30px 70px rgba(0,0,0,.6);
+    animation:slideUp .25s cubic-bezier(.4,0,.2,1);
+  }
+  .modal-card::-webkit-scrollbar { width:4px; }
+  .modal-card::-webkit-scrollbar-thumb { background:rgba(255,255,255,.12); border-radius:4px; }
+
+  .modal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .modal-header h3 { font-size:17px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  .btn-close-modal {
+    width:32px; height:32px; border-radius:8px;
+    border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04);
+    color:rgba(255,255,255,.6); font-size:15px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; padding:0;
+    transition:background .2s, color .2s;
+  }
+  .btn-close-modal:hover { background:rgba(236,62,121,.15); color:#ec3e79; border-color:rgba(236,62,121,.3); }
+
+  .modal-tabs {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px;
+    margin-bottom:18px; background:rgba(255,255,255,.04);
+    border-radius:12px; padding:4px;
+  }
+  .modal-tab {
+    padding:9px; border-radius:9px; border:none;
+    background:transparent; color:rgba(255,255,255,.45);
+    font-size:13px; font-weight:600; cursor:pointer; transition:all .2s;
+  }
+  .modal-tab.activo-gasto   { background:rgba(236,62,121,.15); color:#ec3e79; }
+  .modal-tab.activo-ingreso { background:rgba(19,164,159,.15);  color:#13a49f; }
+
+  .mf-group { margin-bottom:14px; }
+  .mf-group label {
+    display:block; font-size:11px; font-weight:600;
+    color:rgba(255,255,255,.4); text-transform:uppercase;
+    letter-spacing:.8px; margin-bottom:6px;
+  }
+  .mf-group select,
+  .mf-group input[type="number"],
+  .mf-group input[type="text"],
+  .mf-group input[type="date"],
+  .mf-group textarea {
+    width:100%; padding:11px 13px; border-radius:11px;
+    border:1px solid rgba(255,255,255,.1); background:#1E293B;
+    color:white; font-size:14px; outline:none;
+    transition:border .2s, box-shadow .2s;
+    appearance:none; -webkit-appearance:none; font-family:inherit;
+  }
+  .mf-group textarea { resize:vertical; min-height:65px; }
+  .mf-group select:focus,
+  .mf-group input:focus,
+  .mf-group textarea:focus {
+    border-color:#7b45f3;
+    box-shadow:0 0 0 3px rgba(123,69,243,.15);
+  }
+  .mf-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .mf-divider { height:1px; background:rgba(255,255,255,.07); margin:14px 0; }
+
+  .monto-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:7px; }
+  .monto-chip {
+    padding:5px 10px; border-radius:20px; font-size:12px; font-weight:600;
+    cursor:pointer; border:1.5px solid transparent; transition:all .2s;
+    background:rgba(255,255,255,.05); color:rgba(255,255,255,.5); user-select:none;
+  }
+  .monto-chip:hover, .monto-chip.active { border-color:currentColor; background:rgba(255,255,255,.09); color:inherit; }
+  .chip-v { color:#7b45f3; } .chip-p { color:#ec3e79; } .chip-a { color:#f9b725; } .chip-b { color:#4774f6; }
+
+  .btn-modal-submit {
+    width:100%; padding:14px; border:none; border-radius:12px;
+    font-size:14px; font-weight:700; cursor:pointer; margin-top:6px;
+    transition:transform .15s, box-shadow .2s;
+    display:flex; align-items:center; justify-content:center; gap:7px;
+  }
+  .btn-modal-submit:hover { transform:translateY(-2px); }
+  .btn-submit-gasto   { background:linear-gradient(135deg,#ec3e79,#b22a57); color:white; }
+  .btn-submit-gasto:hover   { box-shadow:0 8px 24px rgba(236,62,121,.35); }
+  .btn-submit-ingreso { background:linear-gradient(135deg,#13a49f,#0d7a77); color:white; }
+  .btn-submit-ingreso:hover { box-shadow:0 8px 24px rgba(19,164,159,.35); }
+</style>
+
 <body>
 
-<div class="contenedor-principal">
+<article class="box-intro">
 
-  <h1>Transacciones</h1>
+  <div class="box-name">
+    <h2>Transacciones 💸</h2>
+    <p>Registra y analiza tus movimientos</p>
+  </div>
 
+  <!-- TOAST -->
+  <div th:if="${ok}"    class="toast toast-ok"    th:text="${ok}"></div>
+  <div th:if="${error}" class="toast toast-error" th:text="${error}"></div>
+
+  <!-- TABS -->
+  <div class="tabs-tipo">
+    <button class="tab-btn" id="tabGasto"   type="button" onclick="cambiarTab('gasto')">
+      <i class="bi bi-arrow-up-circle"></i> Gastos
+    </button>
+    <button class="tab-btn" id="tabIngreso" type="button" onclick="cambiarTab('ingreso')">
+      <i class="bi bi-arrow-down-circle"></i> Ingresos
+    </button>
+  </div>
+
+  <!-- FILTRO MES / AÑO -->
+  <form th:action="@{/transacciones}" method="get" class="filtro-mes">
+    <select name="mes" onchange="this.form.submit()">
+      <option th:each="m : ${#numbers.sequence(1,12)}"
+              th:value="${m}" th:selected="${m == mesActual}"
+              th:text="${#temporals.format(T(java.time.LocalDate).of(anioActual, m, 1), 'MMMM')}"></option>
+    </select>
+    <select name="anio" onchange="this.form.submit()">
+      <option th:each="a : ${#numbers.sequence(2024,2027)}"
+              th:value="${a}" th:selected="${a == anioActual}" th:text="${a}"></option>
+    </select>
+  </form>
+
+  <!-- BTN AGREGAR -->
+  <button class="btn-agregar" type="button" onclick="abrirModalCrear()">
+    <i class="bi bi-plus-lg"></i>
+    <span id="btnAgregarLabel">Nueva transacción</span>
+  </button>
+
+  <!-- RESUMEN -->
+  <div class="resumen-strip">
+    <div class="strip-card">
+      <div class="strip-label">Gastos del mes</div>
+      <div class="strip-value gasto"
+           th:text="'$ ' + ${#numbers.formatDecimal(totalGastos, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+    </div>
+    <div class="strip-card">
+      <div class="strip-label">Ingresos del mes</div>
+      <div class="strip-value ingreso"
+           th:text="'$ ' + ${#numbers.formatDecimal(totalIngresos, 1, 'POINT', 0, 'COMMA')}">$ 0</div>
+    </div>
+  </div>
+
+  <!-- GRÁFICA GASTOS -->
+  <div class="chart-section" id="seccionGasto">
+    <div class="chart-section-title">
+      <span class="dot" style="background:#ec3e79"></span> Gastos por día
+    </div>
+    <div class="chart-box"><canvas id="chartGastos"></canvas></div>
+  </div>
+
+  <!-- GRÁFICA INGRESOS -->
+  <div class="chart-section" id="seccionIngreso" style="display:none">
+    <div class="chart-section-title">
+      <span class="dot" style="background:#13a49f"></span> Ingresos por día
+    </div>
+    <div class="chart-box"><canvas id="chartIngresos"></canvas></div>
+  </div>
+
+  <!-- GRÁFICA COMPARATIVA -->
+  <div class="chart-section" id="seccionComparativa" style="display:none">
+    <div class="chart-section-title">
+      <span class="dot" style="background:#7b45f3"></span> Ingresos vs Gastos
+    </div>
+    <div style="display:flex; gap:14px; margin-bottom:8px;">
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:rgba(255,255,255,.4);">
+        <span style="width:10px;height:3px;background:#13a49f;border-radius:2px;display:inline-block;"></span>Ingresos
+      </span>
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:rgba(255,255,255,.4);">
+        <span style="width:10px;height:3px;background:#ec3e79;border-radius:2px;display:inline-block;"></span>Gastos
+      </span>
+    </div>
+    <div class="chart-box"><canvas id="chartComparativa"></canvas></div>
+  </div>
+
+  <!-- LISTA -->
+  <div style="margin-top:22px">
+    <div class="chart-section-title">
+      <span class="dot" id="listaDot" style="background:#ec3e79"></span>
+      <span id="listaLabel">Gastos del mes</span>
+    </div>
+
+    <!-- GASTOS -->
+    <div class="txn-lista" id="listaGastos">
+      <div th:if="${#lists.isEmpty(gastos)}" class="txn-vacio">
+        <i class="bi bi-receipt"></i>
+        Sin gastos registrados este mes.
+      </div>
+      <div th:each="g : ${gastos}" class="txn-card">
+        <div class="txn-icono gasto"
+             th:text="${g.categoria != null ? #strings.substring(g.categoria.nombre,0,2) : '??'}">Al</div>
+        <div class="txn-info">
+          <div class="txn-desc"
+               th:text="${g.titulo != null and !#strings.isEmpty(g.titulo)} ? ${g.titulo} : ${g.categoria?.nombre}">
+            Título
+          </div>
+          <div class="txn-meta"
+               th:text="${#temporals.format(g.fecha,'dd MMM')} + ' · ' + ${g.categoria?.nombre}">
+            12 Jun · Cat
+          </div>
+        </div>
+        <div class="txn-monto gasto"
+             th:text="'-$ ' + ${#numbers.formatDecimal(g.monto, 1, 'POINT', 0, 'COMMA')}">-$ 0</div>
+        <div class="txn-acciones">
+          <button type="button" class="btn-txn-accion btn-txn-edit"
+                  th:attr="onclick=|abrirModalEditarGasto(${g.id},${g.monto},${g.categoria.id},'${g.titulo}','${g.descripcion}','${g.fecha}')|"
+                  title="Editar"><i class="bi bi-pencil"></i></button>
+          <form th:action="@{/transacciones/gastos/eliminar/{id}(id=${g.id})}" method="post" style="margin:0">
+            <button type="submit" class="btn-txn-accion btn-txn-del"
+                    onclick="return confirm('¿Eliminar este gasto?')" title="Eliminar">
+              <i class="bi bi-trash3"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- INGRESOS -->
+    <div class="txn-lista" id="listaIngresos" style="display:none">
+      <div th:if="${#lists.isEmpty(ingresos)}" class="txn-vacio">
+        <i class="bi bi-piggy-bank"></i>
+        Sin ingresos registrados este mes.
+      </div>
+      <div th:each="i : ${ingresos}" class="txn-card">
+        <div class="txn-icono ingreso"
+             th:text="${i.categoria != null ? #strings.substring(i.categoria.nombre,0,2) : '??'}">Sa</div>
+        <div class="txn-info">
+          <div class="txn-desc"
+               th:text="${i.titulo != null and !#strings.isEmpty(i.titulo)} ? ${i.titulo} : ${i.categoria?.nombre}">
+            Título
+          </div>
+          <div class="txn-meta"
+               th:text="${#temporals.format(i.fecha,'dd MMM')} + ' · ' + ${i.categoria?.nombre}">
+            12 Jun · Cat
+          </div>
+        </div>
+        <div class="txn-monto ingreso"
+             th:text="'+$ ' + ${#numbers.formatDecimal(i.monto, 1, 'POINT', 0, 'COMMA')}">+$ 0</div>
+        <div class="txn-acciones">
+          <button type="button" class="btn-txn-accion btn-txn-edit"
+                  th:attr="onclick=|abrirModalEditarIngreso(${i.id},${i.monto},${i.categoria.id},'${i.titulo}','${i.descripcion}','${i.fecha}')|"
+                  title="Editar"><i class="bi bi-pencil"></i></button>
+          <form th:action="@{/transacciones/ingresos/eliminar/{id}(id=${i.id})}" method="post" style="margin:0">
+            <button type="submit" class="btn-txn-accion btn-txn-del"
+                    onclick="return confirm('¿Eliminar este ingreso?')" title="Eliminar">
+              <i class="bi bi-trash3"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de datos para las gráficas — se usa data-* para evitar
+       que Thymeleaf escape el JSON dentro de bloques CDATA -->
+  <div id="datos-graficas" style="display:none"
+       th:attr="data-gastos=${gastosPorDiaJson},
+                data-ingresos=${ingresosPorDiaJson},
+                data-mes=${mesActual},
+                data-anio=${anioActual}"></div>
+
+</article>
+
+<!-- ══ MODAL CREAR ══ -->
+<div id="modal-crear" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-crear')">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>✨ Nueva transacción</h3>
+      <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-crear')">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="modal-tabs">
+      <button class="modal-tab" id="mTabGasto"   type="button" onclick="switchModalTab('gasto')">
+        <i class="bi bi-arrow-up-circle"></i> Gasto
+      </button>
+      <button class="modal-tab" id="mTabIngreso" type="button" onclick="switchModalTab('ingreso')">
+        <i class="bi bi-arrow-down-circle"></i> Ingreso
+      </button>
+    </div>
+
+    <!-- FORM GASTO -->
+    <form id="form-crear-gasto" th:action="@{/transacciones/gastos/guardar}" method="post" th:object="${nuevoGasto}">
+      <div class="mf-group">
+        <label>Título</label>
+        <input type="text" th:field="*{titulo}" placeholder="Ej: Mercado semanal" required/>
+      </div>
+      <div class="mf-group">
+        <label>Categoría</label>
+        <select th:field="*{categoria.id}" required>
+          <option value="">— Seleccionar —</option>
+          <option th:each="c : ${catGasto}" th:value="${c.id}" th:text="${c.nombre}"></option>
+        </select>
+      </div>
+      <div class="mf-group">
+        <label>Monto</label>
+        <div class="monto-chips">
+          <span class="monto-chip chip-v" onclick="setChip(this,'montoCrearGasto',10000)">$10k</span>
+          <span class="monto-chip chip-p" onclick="setChip(this,'montoCrearGasto',50000)">$50k</span>
+          <span class="monto-chip chip-a" onclick="setChip(this,'montoCrearGasto',100000)">$100k</span>
+          <span class="monto-chip chip-b" onclick="setChip(this,'montoCrearGasto',500000)">$500k</span>
+        </div>
+        <input type="number" th:field="*{monto}" id="montoCrearGasto" placeholder="Ej: 45000" step="100" min="1" required/>
+      </div>
+      <div class="mf-group">
+        <label>Fecha</label>
+        <input type="date" th:field="*{fecha}" required/>
+      </div>
+      <div class="mf-group">
+        <label>Descripción (opcional)</label>
+        <textarea th:field="*{descripcion}" placeholder="Notas adicionales…"></textarea>
+      </div>
+      <button type="submit" class="btn-modal-submit btn-submit-gasto">
+        <i class="bi bi-check-lg"></i> Registrar gasto
+      </button>
+    </form>
+
+    <!-- FORM INGRESO -->
+    <form id="form-crear-ingreso" th:action="@{/transacciones/ingresos/guardar}" method="post"
+          th:object="${nuevoIngreso}" style="display:none">
+      <div class="mf-group">
+        <label>Título</label>
+        <input type="text" th:field="*{titulo}" placeholder="Ej: Quincena junio" required/>
+      </div>
+      <div class="mf-group">
+        <label>Categoría</label>
+        <select th:field="*{categoria.id}" required>
+          <option value="">— Seleccionar —</option>
+          <option th:each="c : ${catIngreso}" th:value="${c.id}" th:text="${c.nombre}"></option>
+        </select>
+      </div>
+      <div class="mf-group">
+        <label>Monto</label>
+        <div class="monto-chips">
+          <span class="monto-chip chip-v" onclick="setChip(this,'montoCrearIngreso',100000)">$100k</span>
+          <span class="monto-chip chip-p" onclick="setChip(this,'montoCrearIngreso',500000)">$500k</span>
+          <span class="monto-chip chip-a" onclick="setChip(this,'montoCrearIngreso',1000000)">$1M</span>
+          <span class="monto-chip chip-b" onclick="setChip(this,'montoCrearIngreso',3000000)">$3M</span>
+        </div>
+        <input type="number" th:field="*{monto}" id="montoCrearIngreso" placeholder="Ej: 1500000" step="1000" min="1" required/>
+      </div>
+      <div class="mf-group">
+        <label>Fecha</label>
+        <input type="date" th:field="*{fecha}" required/>
+      </div>
+      <div class="mf-group">
+        <label>Descripción (opcional)</label>
+        <textarea th:field="*{descripcion}" placeholder="Notas adicionales…"></textarea>
+      </div>
+      <button type="submit" class="btn-modal-submit btn-submit-ingreso">
+        <i class="bi bi-check-lg"></i> Registrar ingreso
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ══ MODAL EDITAR GASTO ══ -->
+<div id="modal-editar-gasto" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-editar-gasto')">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>✏️ Editar gasto</h3>
+      <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-editar-gasto')">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <form id="form-editar-gasto" method="post">
+      <div class="mf-group">
+        <label>Título</label>
+        <input type="text" name="titulo" id="editGastoTitulo" placeholder="Ej: Mercado semanal" required/>
+      </div>
+      <div class="mf-group">
+        <label>Categoría</label>
+        <select name="categoriaId" id="editGastoCat" required>
+          <option th:each="c : ${catGasto}" th:value="${c.id}" th:text="${c.nombre}"></option>
+        </select>
+      </div>
+      <div class="mf-group">
+        <label>Monto</label>
+        <div class="monto-chips">
+          <span class="monto-chip chip-v" onclick="setChip(this,'editGastoMonto',10000)">$10k</span>
+          <span class="monto-chip chip-p" onclick="setChip(this,'editGastoMonto',50000)">$50k</span>
+          <span class="monto-chip chip-a" onclick="setChip(this,'editGastoMonto',100000)">$100k</span>
+          <span class="monto-chip chip-b" onclick="setChip(this,'editGastoMonto',500000)">$500k</span>
+        </div>
+        <input type="number" name="monto" id="editGastoMonto" step="100" min="1" required/>
+      </div>
+      <div class="mf-group">
+        <label>Fecha</label>
+        <input type="date" name="fecha" id="editGastoFecha" required/>
+      </div>
+      <div class="mf-group">
+        <label>Descripción</label>
+        <textarea name="descripcion" id="editGastoDesc" placeholder="Opcional…"></textarea>
+      </div>
+      <button type="submit" class="btn-modal-submit btn-submit-gasto">
+        <i class="bi bi-save"></i> Guardar cambios
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ══ MODAL EDITAR INGRESO ══ -->
+<div id="modal-editar-ingreso" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-editar-ingreso')">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>✏️ Editar ingreso</h3>
+      <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-editar-ingreso')">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <form id="form-editar-ingreso" method="post">
+      <div class="mf-group">
+        <label>Título</label>
+        <input type="text" name="titulo" id="editIngresoTitulo" placeholder="Ej: Quincena" required/>
+      </div>
+      <div class="mf-group">
+        <label>Categoría</label>
+        <select name="categoriaId" id="editIngresoCat" required>
+          <option th:each="c : ${catIngreso}" th:value="${c.id}" th:text="${c.nombre}"></option>
+        </select>
+      </div>
+      <div class="mf-group">
+        <label>Monto</label>
+        <div class="monto-chips">
+          <span class="monto-chip chip-v" onclick="setChip(this,'editIngresoMonto',100000)">$100k</span>
+          <span class="monto-chip chip-p" onclick="setChip(this,'editIngresoMonto',500000)">$500k</span>
+          <span class="monto-chip chip-a" onclick="setChip(this,'editIngresoMonto',1000000)">$1M</span>
+          <span class="monto-chip chip-b" onclick="setChip(this,'editIngresoMonto',3000000)">$3M</span>
+        </div>
+        <input type="number" name="monto" id="editIngresoMonto" step="1000" min="1" required/>
+      </div>
+      <div class="mf-group">
+        <label>Fecha</label>
+        <input type="date" name="fecha" id="editIngresoFecha" required/>
+      </div>
+      <div class="mf-group">
+        <label>Descripción</label>
+        <textarea name="descripcion" id="editIngresoDesc" placeholder="Opcional…"></textarea>
+      </div>
+      <button type="submit" class="btn-modal-submit btn-submit-ingreso">
+        <i class="bi bi-save"></i> Guardar cambios
+      </button>
+    </form>
+  </div>
 </div>
 
 <th:block th:replace="layout/layout :: nav-telefono"></th:block>
 
-</body>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
+<script th:inline="javascript">
+  /*<![CDATA[*/
+  // Los valores se inyectan como atributos data- en el HTML para evitar
+  // que Thymeleaf/CDATA escape el JSON y rompa el parsing en el navegador.
+  const gastosPorDia   = JSON.parse(document.getElementById('datos-graficas').dataset.gastos);
+  const ingresosPorDia = JSON.parse(document.getElementById('datos-graficas').dataset.ingresos);
+  const mesActual      = parseInt(document.getElementById('datos-graficas').dataset.mes);
+  const anioActual     = parseInt(document.getElementById('datos-graficas').dataset.anio);
+
+  // DEBUG temporal — abre la consola del navegador para verificar los valores reales
+  console.log('[COP Debug] gastosPorDia:', gastosPorDia);
+  console.log('[COP Debug] ingresosPorDia:', ingresosPorDia);
+
+  let tabActual = 'gasto';
+
+  /* ══ FORMATO PESOS COLOMBIANOS ══ */
+
+  /**
+   * Agrega puntos como separador de miles manualmente (independiente del locale del navegador).
+   * Ej: 1250000 → "1.250.000"
+   */
+  function puntosMiles(n) {
+    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  /**
+   * Formato completo COP — usado en tooltips.
+   * Ej: 1250000 → "$ 1.250.000"
+   */
+  function copFmt(v) {
+    return '$ ' + puntosMiles(v);
+  }
+
+  /**
+   * Formato abreviado COP — usado en el eje Y de las gráficas.
+   * Muestra el número completo con puntos hasta 999.999, luego abrevia en M.
+   * Ej: 100000 → "$ 100.000" | 1500000 → "$ 1,5M"
+   */
+  function copFmtShort(v) {
+    v = Math.round(v);
+    if (v === 0) return '$ 0';
+    if (v >= 1000000) return '$ ' + (v / 1000000).toFixed(1).replace('.', ',').replace(',0', '') + 'M';
+    return '$ ' + puntosMiles(v);
+  }
+
+  /* ── TABS ── */
+  function cambiarTab(tipo) {
+    tabActual = tipo;
+    const esG = tipo === 'gasto';
+    document.getElementById('tabGasto').className   = 'tab-btn' + (esG  ? ' activo-gasto'   : '');
+    document.getElementById('tabIngreso').className = 'tab-btn' + (!esG ? ' activo-ingreso' : '');
+    document.getElementById('seccionGasto').style.display       = esG  ? '' : 'none';
+    document.getElementById('seccionIngreso').style.display     = !esG ? '' : 'none';
+    document.getElementById('seccionComparativa').style.display = !esG ? '' : 'none';
+    document.getElementById('listaGastos').style.display        = esG  ? '' : 'none';
+    document.getElementById('listaIngresos').style.display      = !esG ? '' : 'none';
+    document.getElementById('listaDot').style.background        = esG  ? '#ec3e79' : '#13a49f';
+    document.getElementById('listaLabel').textContent           = esG  ? 'Gastos del mes' : 'Ingresos del mes';
+    document.getElementById('btnAgregarLabel').textContent      = esG  ? 'Nuevo gasto' : 'Nuevo ingreso';
+  }
+
+  /* ── MODAL TABS ── */
+  function switchModalTab(tipo) {
+    const esG = tipo === 'gasto';
+    document.getElementById('mTabGasto').className   = 'modal-tab' + (esG  ? ' activo-gasto'   : '');
+    document.getElementById('mTabIngreso').className = 'modal-tab' + (!esG ? ' activo-ingreso' : '');
+    document.getElementById('form-crear-gasto').style.display   = esG  ? '' : 'none';
+    document.getElementById('form-crear-ingreso').style.display = !esG ? '' : 'none';
+  }
+
+  /* ── MODALES ── */
+  function abrirModal(id) { document.getElementById(id).classList.add('open'); document.body.style.overflow='hidden'; }
+  function cerrarModal(id) { document.getElementById(id).classList.remove('open'); document.body.style.overflow=''; }
+  function cerrarModalAlClick(e,id) { if(e.target===e.currentTarget) cerrarModal(id); }
+  document.addEventListener('keydown', e => {
+    if(e.key==='Escape') ['modal-crear','modal-editar-gasto','modal-editar-ingreso'].forEach(cerrarModal);
+  });
+
+  function abrirModalCrear() { switchModalTab(tabActual); abrirModal('modal-crear'); }
+
+  function abrirModalEditarGasto(id, monto, catId, titulo, desc, fecha) {
+    document.getElementById('form-editar-gasto').action = '/transacciones/gastos/editar/' + id;
+    document.getElementById('editGastoTitulo').value = titulo || '';
+    document.getElementById('editGastoMonto').value  = monto;
+    document.getElementById('editGastoFecha').value  = fecha;
+    document.getElementById('editGastoDesc').value   = desc || '';
+    const sel = document.getElementById('editGastoCat');
+    for(let op of sel.options) { if(op.value == catId) { op.selected=true; break; } }
+    abrirModal('modal-editar-gasto');
+  }
+
+  function abrirModalEditarIngreso(id, monto, catId, titulo, desc, fecha) {
+    document.getElementById('form-editar-ingreso').action = '/transacciones/ingresos/editar/' + id;
+    document.getElementById('editIngresoTitulo').value = titulo || '';
+    document.getElementById('editIngresoMonto').value  = monto;
+    document.getElementById('editIngresoFecha').value  = fecha;
+    document.getElementById('editIngresoDesc').value   = desc || '';
+    const sel = document.getElementById('editIngresoCat');
+    for(let op of sel.options) { if(op.value == catId) { op.selected=true; break; } }
+    abrirModal('modal-editar-ingreso');
+  }
+
+  /* ── CHIPS ── */
+  function setChip(chip, inputId, val) {
+    document.getElementById(inputId).value = val;
+    chip.closest('.monto-chips').querySelectorAll('.monto-chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+  }
+
+  /* ── TOAST AUTO-HIDE ── */
+  setTimeout(()=>{
+    document.querySelectorAll('.toast').forEach(t=>{ t.style.transition='opacity .6s'; t.style.opacity='0'; });
+  }, 3000);
+
+  /* ══ GRÁFICAS ══ */
+  const diasMes   = new Date(anioActual, mesActual, 0).getDate();
+  const etiquetas = Array.from({length: diasMes}, (_,i) => i+1);
+
+  function valoresPorDia(mapa) {
+    return etiquetas.map(d => {
+      const v = mapa[String(d)] ?? mapa[d] ?? 0;
+      return typeof v === 'object' ? Number(v) : Number(v);
+    });
+  }
+
+  function gradiente(ctx, color) {
+    const g = ctx.createLinearGradient(0, 0, 0, 148);
+    g.addColorStop(0, color + '55');
+    g.addColorStop(1, color + '00');
+    return g;
+  }
+
+  /**
+   * Opciones base para las gráficas.
+   * - Tooltip: muestra "Día N" como título y el monto en COP completo.
+   * - Eje Y: usa copFmtShort para valores abreviados ($ 1,5M, $ 45k).
+   */
+  const baseOpts = (color) => ({
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 600 },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: ctx => 'Día ' + ctx[0].label,
+          label: ctx => ' ' + copFmt(ctx.parsed.y)
+        },
+        backgroundColor: '#0F172A',
+        borderColor: color, borderWidth: 1,
+        titleColor: 'rgba(255,255,255,.55)', bodyColor: '#fff',
+        padding: 10
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(255,255,255,.04)' },
+        ticks: { color: 'rgba(255,255,255,.3)', font: {size: 10}, maxTicksLimit: 8 }
+      },
+      y: {
+        grid: { color: 'rgba(255,255,255,.04)' },
+        ticks: {
+          color: 'rgba(255,255,255,.3)', font: {size: 10},
+          callback: copFmtShort
+        },
+        beginAtZero: true
+      }
+    }
+  });
+
+  /* — Gráfica Gastos — */
+  (function() {
+    const ctx = document.getElementById('chartGastos').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: etiquetas,
+        datasets: [{
+          data: valoresPorDia(gastosPorDia),
+          borderColor: '#ec3e79',
+          backgroundColor: gradiente(ctx, '#ec3e79'),
+          fill: true, tension: 0.42,
+          pointRadius: 3, pointBackgroundColor: '#ec3e79',
+          borderWidth: 2, pointHoverRadius: 5
+        }]
+      },
+      options: baseOpts('#ec3e79')
+    });
+  })();
+
+  /* — Gráfica Ingresos — */
+  (function() {
+    const ctx = document.getElementById('chartIngresos').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: etiquetas,
+        datasets: [{
+          data: valoresPorDia(ingresosPorDia),
+          borderColor: '#13a49f',
+          backgroundColor: gradiente(ctx, '#13a49f'),
+          fill: true, tension: 0.42,
+          pointRadius: 3, pointBackgroundColor: '#13a49f',
+          borderWidth: 2, pointHoverRadius: 5
+        }]
+      },
+      options: baseOpts('#13a49f')
+    });
+  })();
+
+  /* — Gráfica Comparativa — */
+  (function() {
+    const ctx  = document.getElementById('chartComparativa').getContext('2d');
+    const opts = baseOpts('#7b45f3');
+    opts.plugins.legend = { display: false };
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: etiquetas,
+        datasets: [
+          {
+            label: 'Ingresos',
+            data: valoresPorDia(ingresosPorDia),
+            borderColor: '#13a49f',
+            backgroundColor: gradiente(ctx, '#13a49f'),
+            fill: true, tension: 0.42, pointRadius: 2, borderWidth: 2
+          },
+          {
+            label: 'Gastos',
+data: valoresPorDia(gastosPorDia),
+borderColor: '#ec3e79',
+backgroundColor: gradiente(ctx, '#ec3e79'),
+fill: true, tension: 0.42, pointRadius: 2, borderWidth: 2
+}
+]
+},
+options: opts
+});
+})();
+
+cambiarTab('gasto');
+/*]]>*/
+</script>
+
+</body>
 </html>

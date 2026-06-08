@@ -69,4 +69,41 @@ public interface IngresoDao extends JpaRepository<IngresoEntity, Long> {
     BigDecimal sumMesAnterior(@Param("usuarioId") Long usuarioId,
                               @Param("mes")       int mes,
                               @Param("anio")      int anio);
+
+
+
+    // ═══════════════════════════════════════════════════════════════════════════
+//  QUERIES a agregar en IngresoDao (JPA Repository)
+// ═══════════════════════════════════════════════════════════════════════════
+
+    @Query("""
+    SELECT i FROM IngresoEntity i
+    WHERE i.usuario.id = :uid
+    AND MONTH(i.fecha) = :mes AND YEAR(i.fecha) = :anio
+    ORDER BY i.fecha DESC
+""")
+    List<IngresoEntity> findByUsuarioIdAndMesAndAnioOrderByFechaDesc(
+            @Param("uid") Long uid,
+            @Param("mes") int mes,
+            @Param("anio") int anio);
+
+    /**
+     * Suma de ingresos agrupada por día del mes.
+     * Devuelve List<Object[]> donde [0]=día(int), [1]=suma(BigDecimal)
+     */
+
+    @Query("""
+    SELECT DAY(i.fecha), SUM(i.monto)
+    FROM IngresoEntity i
+    WHERE i.usuario.id = :uid
+    AND MONTH(i.fecha) = :mes AND YEAR(i.fecha) = :anio
+    GROUP BY DAY(i.fecha)
+    ORDER BY DAY(i.fecha)
+""")
+    List<Object[]> sumPorDia(
+            @Param("uid") Long uid,
+            @Param("mes") int mes,
+            @Param("anio") int anio);
+
+
 }

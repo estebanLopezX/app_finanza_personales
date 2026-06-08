@@ -36,6 +36,9 @@
     </article>
 
     <article>
+        <div th:if="${param.registrado}" class="alert alert-success">
+            Cuenta creada correctamente. Ya puedes iniciar sesión.
+        </div>
         <div class="login">
 
             <!-- ✅ th:action apunta a /login, method POST, con CSRF automático -->
@@ -88,7 +91,7 @@
                 <button type="button" class="google-btn">Continuar con Google</button>
 
                 <p class="register">
-                    ¿No tienes cuenta? <a href="#">Regístrate aquí</a>
+                    ¿No tienes cuenta? <a th:href="@{/registro}">Regístrate aquí</a>
                 </p>
 
             </form>

@@ -19,4 +19,7 @@ public interface CategoriaDao extends JpaRepository<CategoriaEntity, Long> {
 
     // Buscar una categoría específica por usuario, nombre y tipo
     Optional<CategoriaEntity> findByUsuarioIdAndNombreAndTipo(Long usuarioId, String nombre, String tipo);
+
+    List<CategoriaEntity> findByTipo(String tipo);
+
 }

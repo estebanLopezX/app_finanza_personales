@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{layout/layout :: head('Metas de ahorro')}"></head>
+<link rel="stylesheet" th:href="@{/css/metas.css}"/>
+
+<body>
+
+<article class="box-intro">
+
+    <!-- CABECERA -->
+    <div class="box-name">
+        <h2>Metas de ahorro 🎯</h2>
+        <p>Alcanza tus objetivos financieros paso a paso</p>
+    </div>
+
+    <!-- ALERTAS FLASH -->
+    <div th:if="${ok}" class="toast toast-ok" th:text="${ok}"></div>
+    <div th:if="${error}" class="toast toast-error" th:text="${error}"></div>
+
+    <!-- ══════════════════════════════════════════
+         HERO RACHA
+    ══════════════════════════════════════════ -->
+    <div class="racha-hero">
+        <div class="racha-fire">🔥</div>
+        <div class="racha-info">
+            <div class="racha-numero" th:text="${rachaActual}">0</div>
+            <div class="racha-label">días consecutivos ahorrando</div>
+        </div>
+        <div class="racha-badge"
+             th:text="${rachaActual >= 30 ? '🏆 Legendario' :
+                        rachaActual >= 14 ? '⚡ En llamas' :
+                        rachaActual >= 7  ? '💪 Constante' :
+                        rachaActual >= 1  ? '✨ Empezando' : '— Sin racha'}">
+            — Sin racha
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         STATS RÁPIDOS
+    ══════════════════════════════════════════ -->
+    <div class="stats-row">
+        <div class="stat-mini">
+            <div class="stat-mini-label">Metas activas</div>
+            <div class="stat-mini-valor color-violet"
+                 th:text="${#lists.size(metasActivas)}">0
+            </div>
+            <div class="stat-mini-sub">en progreso</div>
+        </div>
+        <div class="stat-mini">
+            <div class="stat-mini-label">Completadas</div>
+            <div class="stat-mini-valor color-teal"
+                 th:text="${#lists.size(metas) - #lists.size(metasActivas)}">0
+            </div>
+            <div class="stat-mini-sub">logros desbloqueados</div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         EVOLUCIÓN DEL AHORRO (gráfico)
+    ══════════════════════════════════════════ -->
+    <div class="chart-section" th:if="${!#lists.isEmpty(metas)}">
+        <div class="chart-section-header">
+            <span class="chart-title">📊 Evolución del ahorro</span>
+            <select class="chart-meta-selector" onchange="cambiarMetaChart(this.value)">
+                <option th:each="m : ${metas}"
+                        th:value="${m.id}"
+                        th:text="${m.nombre}"
+                        th:selected="${m.id == primeraMetaId}">
+                </option>
+            </select>
+        </div>
+        <div class="chart-canvas-wrap">
+            <canvas id="chartEvolucion"></canvas>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         CALENDARIO CONTRIBUCIONES
+    ══════════════════════════════════════════ -->
+    <div class="calendar-section">
+        <div class="calendar-title">
+            <span>📅</span> Actividad del año
+        </div>
+        <div class="calendar-grid-wrap">
+            <div id="calendar-grid" class="calendar-grid"></div>
+        </div>
+        <div class="cal-leyenda">
+            <span>Menos</span>
+            <div class="cal-leyenda-item" style="background:rgba(255,255,255,.06)"></div>
+            <div class="cal-leyenda-item nivel-1"></div>
+            <div class="cal-leyenda-item nivel-2"></div>
+            <div class="cal-leyenda-item nivel-3"></div>
+            <div class="cal-leyenda-item nivel-4"></div>
+            <span>Más</span>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         LISTA DE METAS
+    ══════════════════════════════════════════ -->
+    <div class="seccion-header">
+        <span class="seccion-titulo">Mis metas</span>
+    </div>
+
+    <button class="btn-agregar-meta" type="button" onclick="abrirModalCrear()">
+        <i class="bi bi-plus-lg"></i> Nueva meta de ahorro
+    </button>
+
+    <div class="metas-lista">
+
+        <!-- Estado vacío -->
+        <div th:if="${#lists.isEmpty(metas)}" class="meta-vacio">
+            <i class="bi bi-piggy-bank"></i>
+            Aún no tienes metas. ¡Crea la primera!
+        </div>
+
+        <!-- Cards de metas -->
+        <div th:each="meta, iterStat : ${metas}"
+             class="meta-card"
+             th:classappend="'acento-' + ${iterStat.index % 5} + (${meta.completada} ? ' completada' : '')">
+
+            <div class="meta-card-header">
+                <div class="meta-nombre-wrap">
+                    <div class="meta-nombre" th:text="${meta.nombre}">Meta</div>
+                    <div class="meta-desc" th:text="${meta.descripcion ?: 'Sin descripción'}"></div>
+                </div>
+                <span th:if="${meta.completada}" class="meta-badge-completada">✅ Completada</span>
+                <span th:unless="${meta.completada}" class="meta-badge-activa">En progreso</span>
+            </div>
+
+            <!-- Barra progreso — porcentaje calculado en el controller -->
+            <!-- Barra progreso — porcentaje calculado en el controller -->
+            <!-- Barra progreso — porcentaje calculado en el controller -->
+            <div class="meta-progress-wrap">
+                <div class="meta-barra-fondo">
+                    <div class="meta-barra-fill"
+                         th:style="'width:' + ${porcentaje[meta.id]} + '%;'"
+                         th:class="${claseBarra[meta.id]}">
+                    </div>
+                </div>
+                <span class="meta-pct-label"
+                      th:text="${porcentaje[meta.id]} + '%'"
+                      th:style="'color:' + ${claseColorTexto[meta.id]}">
+        0%
+    </span>
+            </div>
+
+            <!-- Montos -->
+            <div class="meta-montos">
+                <div>
+                    <div class="meta-monto-actual"
+                         th:text="'$' + ${#numbers.formatDecimal(meta.montoActual, 1, 'COMMA', 0, 'POINT')}">
+                        $0
+                    </div>
+                    <div th:text="'de $' + ${#numbers.formatDecimal(meta.montoObjetivo, 1, 'COMMA', 0, 'POINT')}">
+                        de $0
+                    </div>
+                </div>
+                <!-- Deadline -->
+                <div th:if="${meta.fechaLimite != null}">
+                    <div th:with="dias=${T(java.time.temporal.ChronoUnit).DAYS.between(T(java.time.LocalDate).now(), meta.fechaLimite)}"
+                         class="meta-deadline"
+                         th:classappend="${dias < 0} ? ' deadline-vencido' : (${dias <= 30} ? ' deadline-pronto' : ' deadline-ok')"
+                         th:text="${dias < 0} ? 'Vencida' : (${dias == 0} ? '¡Hoy!' : ${dias} + ' días')">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Acciones -->
+            <div class="meta-acciones">
+                <button th:unless="${meta.completada}"
+                        type="button"
+                        class="btn-aporte"
+                        th:attr="onclick=|abrirModalAporte(${meta.id},'${meta.nombre}',${meta.montoObjetivo},${meta.montoActual})|">
+                    <i class="bi bi-plus-lg"></i> Aportar
+                </button>
+
+                <button type="button"
+                        class="btn-meta-historial"
+                        th:attr="onclick=|abrirModalHistorial(${meta.id},'${meta.nombre}')|"
+                        title="Ver aportes">
+                    <i class="bi bi-clock-history"></i>
+                </button>
+
+                <button type="button"
+                        class="btn-meta-editar"
+                        th:attr="onclick=|abrirModalEditar(${meta.id},'${meta.nombre}','${meta.descripcion ?: ''}',${meta.montoObjetivo},'${meta.fechaLimite ?: ''}')|"
+                        title="Editar">
+                    <i class="bi bi-pencil"></i>
+                </button>
+
+                <form th:action="@{/metas/eliminar/{id}(id=${meta.id})}" method="post" style="margin:0">
+                    <button type="submit"
+                            class="btn-meta-eliminar"
+                            onclick="return confirm('¿Eliminar esta meta y todos sus aportes?')"
+                            title="Eliminar">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </form>
+            </div>
+
+        </div>
+    </div>
+
+</article>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL — CREAR META
+══════════════════════════════════════════════════ -->
+<div id="modal-crear" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-crear')">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3><span class="modal-icon">✨</span> Nueva meta</h3>
+            <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-crear')">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <form th:action="@{/metas/guardar}" method="post" th:object="${nuevaMeta}">
+
+            <div class="mf-group">
+                <label>Nombre de la meta</label>
+                <input type="text" th:field="*{nombre}"
+                       placeholder="Ej: Fondo de emergencia" required/>
+            </div>
+
+            <div class="mf-group">
+                <label>Descripción (opcional)</label>
+                <textarea th:field="*{descripcion}"
+                          placeholder="¿Para qué es esta meta?"></textarea>
+            </div>
+
+            <div class="mf-divider"></div>
+
+            <div class="mf-group">
+                <label>Monto objetivo</label>
+                <div class="monto-chips">
+                    <span class="monto-chip chip-violet" onclick="setMontoChip(this,500000,'montoCrear')">$500k</span>
+                    <span class="monto-chip chip-pink" onclick="setMontoChip(this,1000000,'montoCrear')">$1M</span>
+                    <span class="monto-chip chip-amber" onclick="setMontoChip(this,3000000,'montoCrear')">$3M</span>
+                    <span class="monto-chip chip-blue" onclick="setMontoChip(this,5000000,'montoCrear')">$5M</span>
+                    <span class="monto-chip chip-teal" onclick="setMontoChip(this,10000000,'montoCrear')">$10M</span>
+                </div>
+                <input type="number" th:field="*{montoObjetivo}" id="montoCrear"
+                       placeholder="Ej: 2000000" step="10000" min="1000" required/>
+            </div>
+
+            <div class="mf-group">
+                <label>Fecha límite (opcional)</label>
+                <input type="date" th:field="*{fechaLimite}"/>
+            </div>
+
+            <button type="submit" class="btn-modal-submit btn-crear-meta">
+                <i class="bi bi-check-lg"></i> Crear meta
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL — EDITAR META
+══════════════════════════════════════════════════ -->
+<div id="modal-editar" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-editar')">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3><span class="modal-icon">✏️</span> Editar meta</h3>
+            <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-editar')">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <form id="form-editar" method="post">
+            <input type="hidden" id="editId"/>
+
+            <div class="mf-group">
+                <label>Nombre</label>
+                <input type="text" name="nombre" id="editNombre" required
+                       style="width:100%;padding:12px 14px;border-radius:11px;
+                              border:1px solid rgba(255,255,255,.1);background:#1E293B;
+                              color:white;font-size:14px;outline:none"/>
+            </div>
+
+            <div class="mf-group">
+                <label>Descripción</label>
+                <textarea name="descripcion" id="editDescripcion"
+                          style="width:100%;padding:12px 14px;border-radius:11px;
+                                 border:1px solid rgba(255,255,255,.1);background:#1E293B;
+                                 color:white;font-size:14px;outline:none;
+                                 resize:vertical;min-height:70px;font-family:inherit"></textarea>
+            </div>
+
+            <div class="mf-divider"></div>
+
+            <div class="mf-group">
+                <label>Monto objetivo</label>
+                <div class="monto-chips">
+                    <span class="monto-chip chip-violet" onclick="setMontoChip(this,500000,'editMonto')">$500k</span>
+                    <span class="monto-chip chip-pink" onclick="setMontoChip(this,1000000,'editMonto')">$1M</span>
+                    <span class="monto-chip chip-amber" onclick="setMontoChip(this,3000000,'editMonto')">$3M</span>
+                    <span class="monto-chip chip-blue" onclick="setMontoChip(this,5000000,'editMonto')">$5M</span>
+                    <span class="monto-chip chip-teal" onclick="setMontoChip(this,10000000,'editMonto')">$10M</span>
+                </div>
+                <input type="number" name="montoObjetivo" id="editMonto"
+                       step="10000" min="1000" required
+                       style="width:100%;padding:12px 14px;border-radius:11px;
+                              border:1px solid rgba(255,255,255,.1);background:#1E293B;
+                              color:white;font-size:14px;outline:none"/>
+            </div>
+
+            <div class="mf-group">
+                <label>Fecha límite</label>
+                <input type="date" name="fechaLimite" id="editFecha"
+                       style="width:100%;padding:12px 14px;border-radius:11px;
+                              border:1px solid rgba(255,255,255,.1);background:#1E293B;
+                              color:white;font-size:14px;outline:none;color-scheme:dark"/>
+            </div>
+
+            <button type="submit" class="btn-modal-submit btn-editar-meta">
+                <i class="bi bi-save"></i> Guardar cambios
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL — REGISTRAR APORTE
+══════════════════════════════════════════════════ -->
+<div id="modal-aporte" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-aporte')">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>
+                <span class="modal-icon">💰</span>
+                Aportar a <span id="aporteMetaNombre" style="color:#f8b527;margin-left:4px"></span>
+            </h3>
+            <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-aporte')">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <form th:action="@{/metas/aportes/registrar}" method="post">
+            <input type="hidden" name="metaId" id="aporteMetaId"/>
+
+            <!-- Display dinámico del monto -->
+            <div class="monto-display" id="aporteMontoDisplay">$0</div>
+
+            <div class="mf-group">
+                <input type="range" class="slider-aporte" id="sliderAporte"
+                       min="1000" max="10000000" step="10000" value="50000"
+                       oninput="actualizarDisplayAporte(this.value)"/>
+            </div>
+
+            <input type="hidden" name="monto" id="aporteMontoInput" value="50000"/>
+
+            <div class="mf-divider"></div>
+
+            <div class="mf-group">
+                <label>Montos rápidos</label>
+                <div class="monto-chips">
+                    <span class="monto-chip chip-teal" onclick="setAporteRapido(this,50000)">$50k</span>
+                    <span class="monto-chip chip-violet" onclick="setAporteRapido(this,100000)">$100k</span>
+                    <span class="monto-chip chip-pink" onclick="setAporteRapido(this,200000)">$200k</span>
+                    <span class="monto-chip chip-amber" onclick="setAporteRapido(this,500000)">$500k</span>
+                </div>
+            </div>
+
+            <div class="mf-row">
+                <div class="mf-group">
+                    <label>Descripción</label>
+                    <input type="text" name="descripcion" placeholder="Opcional"
+                           style="width:100%;padding:12px 14px;border-radius:11px;
+                                  border:1px solid rgba(255,255,255,.1);background:#1E293B;
+                                  color:white;font-size:14px;outline:none"/>
+                </div>
+                <div class="mf-group">
+                    <label>Fecha</label>
+                    <input type="date" name="fecha"
+                           style="width:100%;padding:12px 14px;border-radius:11px;
+                                  border:1px solid rgba(255,255,255,.1);background:#1E293B;
+                                  color:white;font-size:14px;outline:none;color-scheme:dark"/>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-modal-submit btn-aporte-modal">
+                <i class="bi bi-plus-lg"></i> Registrar aporte
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL — HISTORIAL DE APORTES
+══════════════════════════════════════════════════ -->
+<div id="modal-historial" class="modal-backdrop" onclick="cerrarModalAlClick(event,'modal-historial')">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>
+                <span class="modal-icon">📋</span>
+                <span id="historialTitulo">Aportes</span>
+            </h3>
+            <button class="btn-close-modal" type="button" onclick="cerrarModal('modal-historial')">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="historial-lista" id="historial-lista-contenido">
+            <div class="historial-vacio">Cargando...</div>
+        </div>
+    </div>
+</div>
+
+<!-- NAV MÓVIL -->
+<th:block th:replace="~{layout/layout :: nav-telefono}"></th:block>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<!-- Datos del servidor → JS -->
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    window.EVOLUCION_JSON = /*[[${evolucionJson}]]*/ '{}';
+    window.ACTIVIDAD_JSON = /*[[${actividadJson}]]*/ '{}';
+
+    if (typeof window.EVOLUCION_JSON === 'string') {
+        try {
+            window.EVOLUCION_JSON = JSON.parse(window.EVOLUCION_JSON);
+        } catch (e) {
+            window.EVOLUCION_JSON = {};
+        }
+    }
+    if (typeof window.ACTIVIDAD_JSON === 'string') {
+        try {
+            window.ACTIVIDAD_JSON = JSON.parse(window.ACTIVIDAD_JSON);
+        } catch (e) {
+            window.ACTIVIDAD_JSON = {};
+        }
+    }
+    /*]]>*/
+</script>
+
+<script>
+    function setAporteRapido(chip, val) {
+        document.getElementById('sliderAporte').value = val;
+        actualizarDisplayAporte(val);
+        chip.closest('.monto-chips').querySelectorAll('.monto-chip')
+            .forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+    }
+</script>
+
+<script th:src="@{/js/metas.js}"></script>
+
+</body>
+</html>

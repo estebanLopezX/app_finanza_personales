@@ -102,4 +102,30 @@ public interface GastoDao extends JpaRepository<GastoEntity, Long> {
                                         @Param("categoriaId") Long categoriaId,
                                         @Param("mes")         int mes,
                                         @Param("anio")        int anio);
+
+
+    @Query("""
+    SELECT g FROM GastoEntity g
+    WHERE g.usuario.id = :uid
+    AND MONTH(g.fecha) = :mes AND YEAR(g.fecha) = :anio
+    ORDER BY g.fecha DESC
+""")
+    List<GastoEntity> findByUsuarioIdAndMesAndAnioOrderByFechaDesc(
+            @Param("uid") Long uid,
+            @Param("mes") int mes,
+            @Param("anio") int anio);
+
+
+    @Query("""
+    SELECT DAY(g.fecha), SUM(g.monto)
+    FROM GastoEntity g
+    WHERE g.usuario.id = :uid
+    AND MONTH(g.fecha) = :mes AND YEAR(g.fecha) = :anio
+    GROUP BY DAY(g.fecha)
+    ORDER BY DAY(g.fecha)
+""")
+    List<Object[]> sumPorDia(
+            @Param("uid") Long uid,
+            @Param("mes") int mes,
+            @Param("anio") int anio);
 }
